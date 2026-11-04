@@ -30,28 +30,46 @@ changing routing behavior.
 
 ## Routing and DNS
 
-The profile uses this order:
+The providers contain sets, not routing order. In the RabbitHole MIHOMO /
+Default template, the order revised on 2026-11-04 is:
 
 1. Block domains → REJECT.
-2. Proxy domains and selected proxy IP ranges → selected VPN server.
-3. Direct domains and private IP ranges → DIRECT.
-4. Unmatched traffic → DIRECT.
+2. Proxy domains → selected VPN server.
+3. Explicit direct domains → DIRECT.
+4. Selected proxy IP ranges → selected VPN server.
+5. Direct/private IP ranges → DIRECT.
+6. Unmatched traffic → DIRECT.
+
+This refines the Mihomo template's matching order without changing the shared
+domain/IP sets or existing Happ/INCY profiles. An explicit direct domain takes
+priority over a shared proxy IP; an explicit proxy domain retains its priority.
 
 Apply `no-resolve` to the IP `RULE-SET` entries to preserve the shared `AsIs`
 policy instead of resolving every unrelated domain solely to test IP lists.
+`no-resolve` does not prevent matching an IP already present in connection
+metadata, which is why explicit direct domains precede proxy IP rules.
 Roblox, Discord voice cloud ranges, and legacy Brawl Stars IPs are not reactivated.
 The current proxy IP categories are Telegram, Facebook/Meta, Twitter, and the
 narrow custom OpenAI set.
 
-Remote DNS uses the Google DoH policy through the selected VPN group. Direct
-domestic DNS remains Yandex UDP `77.88.8.8`. Node/bootstrap DNS must be independent
+The template's default DNS is Yandex UDP `77.88.8.8`. A `nameserver-policy` for
+`rule-set:morda-proxy-sites` uses Google DoH through the selected VPN group;
+explicit direct domains also use Yandex UDP. An unlisted domain therefore does
+not depend on the selected VPN just to resolve. Node/bootstrap DNS must be independent
 of the VPN group to avoid a dependency loop. Changes to the shared DNS policy or
 route order require reviewing the served YAML template as well as the providers.
+The maintained template and deployment instructions are in
+[morda/configs/rabbithole-routing.template.yaml](https://github.com/morda-mir/morda/blob/codex/sync-morda-localization/configs/rabbithole-routing.template.yaml)
+and [the RabbitHole runbook](https://github.com/morda-mir/morda/blob/codex/sync-morda-localization/docs/remna-stack/rabbithole-install.md).
 
 On RabbitHole select **Routing → Default**, which uses the provider's configured
 rules. Off/Global sends all traffic through a selected proxy; Included/Excluded
 replace provider rules with user selections. The app's separate built-in service
 lists are not substitutes for these Morda providers.
+
+Updating providers does not update DNS or rule order in an already downloaded
+YAML. After changing MIHOMO / Default in Panel, refresh the existing RabbitHole
+subscription and reconnect. A Git commit alone does not apply the Panel template.
 
 HTTP providers can update every 86400 seconds while the core is running. A
 deployment may relay the canonical files through the existing subscription host
