@@ -1,0 +1,39 @@
+name: build-server-geo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Serialize asset commits without triggering client builds.
+concurrency:
+  group: geo-dist-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test and build isolated server assets
+        run: |
+          python3 -m unittest discover -s server -p 'test_*.py' -v
+          python3 server/build.py
+          test -z "$(git status --porcelain -- dist src/geosite src/geoip scripts build_morda_geo_happ.py build_morda_mihomo.py tests)"
+          cd server/dist
+          sha256sum -c <(printf '%s  %s\n' "$(cat geosite-server.dat.sha256)" geosite-server.dat "$(cat geoip-server.dat.sha256)" geoip-server.dat)
+      - name: Publish server assets
+        run: |
+          git add -- server/dist/geosite-server.dat server/dist/geosite-server.dat.sha256 server/dist/geoip-server.dat server/dist/geoip-server.dat.sha256
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: refresh server geo assets [skip ci]'
+          git push
